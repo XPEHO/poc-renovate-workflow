@@ -1,0 +1,44 @@
+name: Renovate
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run mode (full, lookup, or false)'
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - lookup
+          - 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Renovate (official GHCR image)
+        env:
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          DRY_RUN_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run != 'false' && inputs.dry_run || '' }}
+          LOG_LEVEL: info
+        run: |
+          EXTRA_ARGS=()
+          if [ -n "${DRY_RUN_MODE}" ]; then
+            EXTRA_ARGS+=(-e "RENOVATE_DRY_RUN=${DRY_RUN_MODE}")
+          fi
+          docker run --rm \
+            -e RENOVATE_TOKEN \
+            -e LOG_LEVEL \
+            "${EXTRA_ARGS[@]}" \
+            -e RENOVATE_CONFIG_FILE=/usr/src/app/config.js \
+            -v "${GITHUB_WORKSPACE}/config.js:/usr/src/app/config.js:ro" \
+            ghcr.io/renovatebot/renovate:full
